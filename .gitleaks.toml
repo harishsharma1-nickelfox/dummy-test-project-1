@@ -1,0 +1,19 @@
+\
+# NFXinit Gitleaks Configuration
+# Excludes common AI placeholders and dummy secrets
+
+[allowlist]
+description = "Allow AI placeholders"
+regexes = [
+    '''(?i)django-insecure-[a-z0-9!@#$%^&*(-+=]{50}''',
+    '''(?i)dummy-.*''',
+    '''(?i)your-api-key-here''',
+    '''(?i)EXAMPLE-KEY-.*'''
+]
+
+[[rules]]
+description = "Generic Secret"
+regex = '''(?i)secret[_-]?key\\s*[:=]\\s*['"][a-zA-Z0-9]{32,}['"]'''
+severity = "error"
+[rules.allowlist]
+regexes = ['''(?i)django-insecure-.*''']
