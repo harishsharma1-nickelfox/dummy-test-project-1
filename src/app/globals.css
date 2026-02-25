@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 body {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
   margin: 0;
   padding: 0;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  line-height: 1.6;
-  color: #333;
+  line-height: 1.5;
   background-color: #f9f9f9;
+  color: #333;
 }
