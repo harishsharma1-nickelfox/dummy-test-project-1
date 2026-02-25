@@ -1,10 +1,10 @@
 interface LoaderProps {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'small' | 'medium' | 'large';
   color?: string;
   className?: string;
 }
 
-type Size = 'sm' | 'md' | 'lg';
+type Size = 'small' | 'medium' | 'large';
 type Color = string;
 
 export { LoaderProps, Size, Color };
