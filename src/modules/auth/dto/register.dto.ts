@@ -1,11 +1,4 @@
-import {
-  IsEmail,
-  IsString,
-  MinLength,
-  IsOptional,
-  IsArray,
-  IsEnum,
-} from 'class-validator'; // Rule 36
+import { IsEmail, IsString, MinLength, IsOptional, IsArray, ArrayMinSize, ArrayUnique, IsEnum } from 'class-validator';
 import { RoleEnum } from '@common/enums/role.enum';
 
 export class RegisterDto {
@@ -26,6 +19,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
   @IsEnum(RoleEnum, { each: true })
   roles?: RoleEnum[];
 }

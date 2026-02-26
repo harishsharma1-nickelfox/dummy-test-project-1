@@ -1,23 +1,20 @@
 import { Controller, Get } from '@nestjs/common';
-import { HealthCheckService, HttpHealthIndicator, HealthCheck } from '@nestjs/terminus'; // Rule 2
+import { HealthCheckService, HttpHealthIndicator, HealthCheck } from '@nestjs/terminus';
 import { Public } from '@common/decorators/public.decorator';
-import { ConfigService } from '@nestjs/config';
 
 @Controller('health')
 export class HealthController {
   constructor(
     private health: HealthCheckService,
-    private http: HttpHealthIndicator, // Rule 2
-    private configService: ConfigService,
+    private http: HttpHealthIndicator,
   ) {}
 
   @Public()
   @Get()
   @HealthCheck()
   check() {
-    const port = this.configService.get<number>('PORT') ?? 3000; // Rule 14b
     return this.health.check([
-      () => this.http.pingCheck('nestjs-app', `http://localhost:${port}/api/v1/`), // Rule 2
+      () => this.http.pingCheck('nestjs-app', 'http://localhost:3000/api/v1/'),
     ]);
   }
 }

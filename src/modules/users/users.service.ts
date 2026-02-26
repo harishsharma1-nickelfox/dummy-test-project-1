@@ -1,16 +1,14 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common'; // Rule 16
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm'; // Rule 8, Rule 27
+import { In, Repository } from 'typeorm';
 import { User } from '@modules/users/entities/user.entity';
 import { CreateUserDto } from '@modules/users/dto/create-user.dto';
 import { UpdateUserDto } from '@modules/users/dto/update-user.dto';
-import { Role } from '@modules/users/entities/role.entity'; // Rule 37
+import { Role } from '@modules/users/entities/role.entity';
 import { RoleEnum } from '@common/enums/role.enum';
 
 @Injectable()
 export class UsersService {
-  private readonly logger = new Logger(UsersService.name); // Rule 20, Rule 29
-
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
@@ -18,29 +16,25 @@ export class UsersService {
     private readonly rolesRepository: Repository<Role>,
   ) {}
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
-    const user = this.usersRepository.create({ // Rule 7, Rule 48
+  async create(createUserDto: CreateUserDto, passwordHash: string): Promise<User> {
+    const user = this.usersRepository.create({
       email: createUserDto.email,
-      passwordHash: createUserDto.passwordHash,
+      passwordHash,
       firstName: createUserDto.firstName,
       lastName: createUserDto.lastName,
-      isActive: createUserDto.isActive ?? true, // Rule 44
+      isActive: createUserDto.isActive ?? true,
     });
 
-    if (createUserDto.roles && createUserDto.roles.length > 0) { // Rule 51
+    if (createUserDto.roles && createUserDto.roles.length > 0) {
       const roles = await this.rolesRepository.find({
-        where: { name: In(createUserDto.roles) }, // Rule 27
+        where: { name: In(createUserDto.roles) },
       });
       user.roles = roles;
     } else {
-      // Assign default 'VIEWER' role if no roles are provided
-      const defaultRole = await this.rolesRepository.findOne({
-        where: { name: RoleEnum.VIEWER as any }, // Rule 17, Rule 53
-      });
+      // Assign default 'VIEWER' role if none specified
+      const defaultRole = await this.rolesRepository.findOne({ where: { name: RoleEnum.VIEWER as any } });
       if (defaultRole) {
         user.roles = [defaultRole];
-      } else {
-        this.logger.warn('Default VIEWER role not found. User created without roles.');
       }
     }
 
@@ -51,33 +45,32 @@ export class UsersService {
     return this.usersRepository.find({ relations: ['roles'] });
   }
 
-  async findOne(id: string): Promise<User | null> { // Rule 6
+  async findOne(id: string): Promise<User | null> {
     return this.usersRepository.findOne({ where: { id }, relations: ['roles'] });
   }
 
-  async findByEmail(email: string): Promise<User | null> { // Rule 6
+  async findByEmail(email: string): Promise<User | null> {
     return this.usersRepository.findOne({ where: { email }, relations: ['roles'] });
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-    let user: User | null = await this.usersRepository.findOne({ where: { id }, relations: ['roles'] }); // Rule 33
+    let user: User | null = await this.usersRepository.findOne({ where: { id }, relations: ['roles'] });
     if (!user) {
-      throw new NotFoundException(`User with ID "${id}" not found`); // Rule 28
+      throw new NotFoundException(`User with ID "${id}" not found`);
     }
 
-    // Rule 34: Assign scalar properties manually, handle relations separately
     if (updateUserDto.email) user.email = updateUserDto.email;
     if (updateUserDto.firstName) user.firstName = updateUserDto.firstName;
     if (updateUserDto.lastName) user.lastName = updateUserDto.lastName;
     if (updateUserDto.isActive !== undefined) user.isActive = updateUserDto.isActive;
 
-    if (updateUserDto.roles && updateUserDto.roles.length > 0) { // Rule 51
-      const newRoles = await this.rolesRepository.find({
-        where: { name: In(updateUserDto.roles) }, // Rule 27
+    if (updateUserDto.roles && updateUserDto.roles.length > 0) {
+      const roles = await this.rolesRepository.find({
+        where: { name: In(updateUserDto.roles) },
       });
-      user.roles = newRoles;
+      user.roles = roles;
     } else if (updateUserDto.roles && updateUserDto.roles.length === 0) {
-      user.roles = []; // Clear roles if an empty array is provided
+      user.roles = []; // Clear roles if an empty array is explicitly passed
     }
 
     return this.usersRepository.save(user);

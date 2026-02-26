@@ -4,42 +4,38 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
-  Logger,
+  Inject,
 } from '@nestjs/common';
-import { AbstractHttpAdapter, HttpAdapterHost } from '@nestjs/core';
-import { isObject } from 'lodash'; // Rule 30
+import { Request, Response } from 'express';
+import { WINSTON_MODULE_PROVIDER } from 'nest-winston';
+import { Logger } from 'winston';
+import { isObject } from 'lodash';
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(HttpExceptionFilter.name);
+  constructor(@Inject(WINSTON_MODULE_PROVIDER) private readonly logger: Logger) {}
 
-  constructor(private readonly httpAdapterHost: AbstractHttpAdapter) {}
-
-  catch(exception: HttpException, host: ArgumentsHost): void {
-    const { httpAdapter } = this.httpAdapterHost;
+  catch(exception: HttpException, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
-    const request = ctx.getRequest();
-    const response = ctx.getResponse();
-
+    const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
     const status = exception.getStatus();
-    const exceptionResponse = exception.getResponse();
 
-    const errorObj = isObject(exceptionResponse)
-      ? (exceptionResponse as Record<string, any>) // Rule 30
-      : { message: exceptionResponse };
+    const res = exception.getResponse();
+    const errorObj = isObject(res) ? (res as Record<string, any>) : { message: res };
 
     const errorResponse = {
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: httpAdapter.getRequestUrl(request),
+      path: request.url,
       method: request.method,
-      ...errorObj, // Rule 30
+      ...errorObj,
     };
 
     this.logger.error(
-      `HTTP Exception: ${status} - ${JSON.stringify(errorResponse)}`,
-      (exception as Error).stack, // Rule 3
+      `HTTP Exception: ${status} - ${request.method} ${request.url} - ${JSON.stringify(errorObj)}`,
+      (exception as Error).stack,
 
-    httpAdapter.reply(response, errorResponse, status);
+    response.status(status).json(errorResponse);
   }
 }

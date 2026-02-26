@@ -1,80 +1,59 @@
-import {
-  Controller,
-  Post,
-  UseInterceptors,
-  UploadedFile,
-  ParseFilePipe,
-  MaxFileSizeValidator,
-  FileTypeValidator,
-  Req, // Rule 32
-  Logger, // Rule 29
-} from '@nestjs/common';
+import { Controller, Post, UseInterceptors, UploadedFile, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, Req, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { Request as ExpressRequest } from 'express'; // Rule 12
+import { Request as ExpressRequest } from 'express';
 import { UploadsService } from '@modules/uploads/uploads.service';
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { UseGuards } from '@nestjs/common';
+import { User } from '@modules/users/entities/user.entity';
 import { ConfigService } from '@nestjs/config';
+import { FileUpload } from '@modules/uploads/entities/file-upload.entity';
 
 @UseGuards(JwtAuthGuard)
 @Controller('uploads')
 export class UploadsController {
-  private readonly logger = new Logger(UploadsController.name); // Rule 20, Rule 29
-
   constructor(
     private readonly uploadsService: UploadsService,
     private readonly configService: ConfigService,
   ) {}
 
   @Post()
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (req: ExpressRequest, file: Express.Multer.File, cb: (error: Error | null, destination: string) => void) => { // Rule 12
-          const uploadDest = process.env.UPLOAD_DEST ?? './uploads'; // Rule 22
-          cb(null, uploadDest);
-        },
-        filename: (req: ExpressRequest, file: Express.Multer.File, cb: (error: Error | null, filename: string) => void) => { // Rule 12
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          cb(null, `${file.fieldname}-${uniqueSuffix}${file.originalname.substring(file.originalname.lastIndexOf('.'))}`);
-        },
-      }),
+  @UseInterceptors(FileInterceptor('file', {
+    storage: diskStorage({
+      destination: (req: ExpressRequest, file: Express.Multer.File, cb: (error: Error | null, destination: string) => void) => {
+        const uploadDest = process.env.UPLOAD_DEST ?? './uploads'; // Rule 22: Use process.env directly
+        cb(null, uploadDest);
+      },
+      filename: (req: ExpressRequest, file: Express.Multer.File, cb: (error: Error | null, filename: string) => void) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, `${file.fieldname}-${uniqueSuffix}-${file.originalname}`);
+      },
     }),
-  )
+  }))
   async uploadFile(
     @UploadedFile(
       new ParseFilePipe({
         validators: [
           new MaxFileSizeValidator({
-            maxSize: parseInt(process.env.UPLOAD_MAX_FILE_SIZE ?? '5242880', 10), // Rule 22, Rule 14b
+            maxSize: (parseInt(process.env.MAX_FILE_SIZE_MB ?? '5', 10)) * 1024 * 1024, // Rule 22: Use process.env directly
+            message: 'File size exceeds the allowed limit',
           }),
           new FileTypeValidator({
-            fileType: new RegExp(
-              (process.env.UPLOAD_ALLOWED_MIMETYPES ?? 'image/(jpeg|png)|application/pdf')
-                .split(',')
-                .map((type) => type.trim().replace(/\//g, '\\/'))
-                .join('|')
-            ),
+            fileType: new RegExp(`(${process.env.ALLOWED_FILE_TYPES ?? 'jpeg,png,gif,pdf'
+              .split(',')
+              .map(ext => `\\.${ext.trim()}$`)
+              .join('|')})`, 'i'), // Rule 22: Use process.env directly
           }),
         ],
       }),
-    )
-    file: Express.Multer.File,
-    @Req() req: ExpressRequest, // Rule 32
-  ) {
-    const user = req.user as any; // User from JwtAuthGuard
-    const fileRecord = await this.uploadsService.createFileRecord(file, user?.id);
-    this.logger.log(`File uploaded: ${file.filename} by user ${user?.id}`); // Rule 29
-    return {
-      message: 'File uploaded successfully',
-      data: {
-        id: fileRecord.id,
-        filename: fileRecord.filename,
-        mimetype: fileRecord.mimetype,
-        size: fileRecord.size,
-        path: fileRecord.path,
-      },
-    };
+    ) file: Express.Multer.File,
+    @Req() req: ExpressRequest,
+  ): Promise<FileUpload> {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+
+    const user = req.user as User;
+    return this.uploadsService.createFileRecord(file, user.id);
   }
 }

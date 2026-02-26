@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  NotFoundException, // Rule 16
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, NotFoundException } from '@nestjs/common';
 import { UsersService } from '@modules/users/users.service';
 import { CreateUserDto } from '@modules/users/dto/create-user.dto';
 import { UpdateUserDto } from '@modules/users/dto/update-user.dto';
@@ -16,44 +6,46 @@ import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { RoleEnum } from '@common/enums/role.enum';
-import { User } from '@modules/users/entities/user.entity'; // Rule 28
+import * as bcrypt from 'bcryptjs';
+import { User } from '@modules/users/entities/user.entity';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Roles(RoleEnum.ADMIN)
   @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+  @Roles(RoleEnum.ADMIN)
+  async create(@Body() createUserDto: CreateUserDto): Promise<User> {
+    const passwordHash = await bcrypt.hash(createUserDto.password, 10);
+    return this.usersService.create(createUserDto, passwordHash);
   }
 
-  @Roles(RoleEnum.ADMIN)
   @Get()
-  findAll() {
+  @Roles(RoleEnum.ADMIN, RoleEnum.MANAGER)
+  async findAll(): Promise<User[]> {
     return this.usersService.findAll();
   }
 
-  @Roles(RoleEnum.ADMIN)
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<User> { // Rule 28
+  @Roles(RoleEnum.ADMIN, RoleEnum.MANAGER, RoleEnum.VIEWER)
+  async findOne(@Param('id') id: string): Promise<User> {
     const user = await this.usersService.findOne(id);
     if (!user) {
-      throw new NotFoundException(`User with ID "${id}" not found`); // Rule 28
+      throw new NotFoundException(`User with ID "${id}" not found`);
     }
     return user;
   }
 
-  @Roles(RoleEnum.ADMIN)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
+  @Roles(RoleEnum.ADMIN)
+  async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto): Promise<User> {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @Roles(RoleEnum.ADMIN)
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  @Roles(RoleEnum.ADMIN)
+  async remove(@Param('id') id: string): Promise<void> {
     return this.usersService.remove(id);
   }
 }

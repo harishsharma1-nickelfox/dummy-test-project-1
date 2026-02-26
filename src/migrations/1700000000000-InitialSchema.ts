@@ -1,49 +1,10 @@
-import { MigrationInterface, QueryRunner, Table, TableForeignKey } from 'typeorm'; // Rule 40
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableIndex } from 'typeorm';
+import { RoleEnum } from '@common/enums/role.enum';
+import * as crypto from 'crypto';
 
 export class InitialSchema1700000000000 implements MigrationInterface {
-  name = 'InitialSchema1700000000000';
-
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Create roles table
-    await queryRunner.createTable(
-      new Table({
-        name: 'roles',
-        columns: [
-          {
-            name: 'id',
-            type: 'varchar',
-            isPrimary: true,
-            generationStrategy: 'uuid',
-            default: 'uuid_generate_v4()', // For PostgreSQL, SQLite will handle it
-          },
-          {
-            name: 'name',
-            type: 'varchar',
-            isUnique: true, // Rule 49
-            isNullable: false,
-          },
-          {
-            name: 'created_at',
-            type: 'datetime',
-            default: 'CURRENT_TIMESTAMP',
-          },
-          {
-            name: 'updated_at',
-            type: 'datetime',
-            default: 'CURRENT_TIMESTAMP',
-          },
-        ],
-      }),
-      true,
-
-    // Seed roles
-    await queryRunner.manager.insert('roles', [
-      { id: crypto.randomUUID(), name: 'ADMIN' }, // Rule 14
-      { id: crypto.randomUUID(), name: 'MANAGER' }, // Rule 14
-      { id: crypto.randomUUID(), name: 'VIEWER' }, // Rule 14
-    ]);
-
-    // Create users table
+    // Users Table
     await queryRunner.createTable(
       new Table({
         name: 'users',
@@ -53,18 +14,16 @@ export class InitialSchema1700000000000 implements MigrationInterface {
             type: 'varchar',
             isPrimary: true,
             generationStrategy: 'uuid',
-            default: 'uuid_generate_v4()',
+            default: 'uuid_generate_v4()', // For PostgreSQL, for SQLite it's handled by TypeORM
           },
           {
             name: 'email',
             type: 'varchar',
-            isUnique: true, // Rule 49
-            isNullable: false,
+            isUnique: true,
           },
           {
             name: 'password_hash',
             type: 'varchar',
-            isNullable: false,
           },
           {
             name: 'first_name',
@@ -81,24 +40,42 @@ export class InitialSchema1700000000000 implements MigrationInterface {
             type: 'boolean',
             default: true,
           },
+        ],
+      }),
+      true,
+
+    // Roles Table
+    await queryRunner.createTable(
+      new Table({
+        name: 'roles',
+        columns: [
           {
-            name: 'created_at',
-            type: 'datetime',
-            default: 'CURRENT_TIMESTAMP',
+            name: 'id',
+            type: 'varchar',
+            isPrimary: true,
+            generationStrategy: 'uuid',
+            default: 'uuid_generate_v4()',
           },
           {
-            name: 'updated_at',
-            type: 'datetime',
-            default: 'CURRENT_TIMESTAMP',
+            name: 'name',
+            type: 'varchar', // SQLite does not have enum type, use varchar
+            isUnique: true,
           },
         ],
       }),
       true,
 
-    // Create user_roles join table
+    // Seed Roles
+    await queryRunner.manager.insert('roles', [
+      { id: crypto.randomUUID(), name: RoleEnum.ADMIN },
+      { id: crypto.randomUUID(), name: RoleEnum.MANAGER },
+      { id: crypto.randomUUID(), name: RoleEnum.VIEWER },
+    ]);
+
+    // Users_Roles_Roles (Many-to-Many Join Table)
     await queryRunner.createTable(
       new Table({
-        name: 'user_roles',
+        name: 'users_roles_roles',
         columns: [
           {
             name: 'user_id',
@@ -114,9 +91,8 @@ export class InitialSchema1700000000000 implements MigrationInterface {
       }),
       true,
 
-    // Add foreign key for user_roles to users
     await queryRunner.createForeignKey(
-      'user_roles',
+      'users_roles_roles',
       new TableForeignKey({
         columnNames: ['user_id'],
         referencedColumnNames: ['id'],
@@ -124,9 +100,8 @@ export class InitialSchema1700000000000 implements MigrationInterface {
         onDelete: 'CASCADE',
       }),
 
-    // Add foreign key for user_roles to roles
     await queryRunner.createForeignKey(
-      'user_roles',
+      'users_roles_roles',
       new TableForeignKey({
         columnNames: ['role_id'],
         referencedColumnNames: ['id'],
@@ -134,7 +109,7 @@ export class InitialSchema1700000000000 implements MigrationInterface {
         onDelete: 'CASCADE',
       }),
 
-    // Create refresh_tokens table
+    // Refresh Tokens Table
     await queryRunner.createTable(
       new Table({
         name: 'refresh_tokens',
@@ -149,18 +124,15 @@ export class InitialSchema1700000000000 implements MigrationInterface {
           {
             name: 'user_id',
             type: 'varchar',
-            isNullable: false,
           },
           {
             name: 'token',
             type: 'varchar',
-            isUnique: true, // Rule 49
-            isNullable: false,
+            isUnique: true,
           },
           {
             name: 'expires_at',
             type: 'datetime',
-            isNullable: false,
           },
           {
             name: 'created_at',
@@ -171,7 +143,6 @@ export class InitialSchema1700000000000 implements MigrationInterface {
       }),
       true,
 
-    // Add foreign key for refresh_tokens to users
     await queryRunner.createForeignKey(
       'refresh_tokens',
       new TableForeignKey({
@@ -181,7 +152,14 @@ export class InitialSchema1700000000000 implements MigrationInterface {
         onDelete: 'CASCADE',
       }),
 
-    // Create file_uploads table (Rule 31)
+    await queryRunner.createIndex(
+      'refresh_tokens',
+      new TableIndex({
+        name: 'IDX_REFRESH_TOKEN_USER_ID',
+        columnNames: ['user_id'],
+      }),
+
+    // File Uploads Table
     await queryRunner.createTable(
       new Table({
         name: 'file_uploads',
@@ -196,81 +174,64 @@ export class InitialSchema1700000000000 implements MigrationInterface {
           {
             name: 'filename',
             type: 'varchar',
-            isNullable: false,
           },
           {
             name: 'mimetype',
             type: 'varchar',
-            isNullable: false,
-          },
-          {
-            name: 'size',
-            type: 'integer',
-            isNullable: false,
           },
           {
             name: 'path',
             type: 'varchar',
-            isNullable: false,
           },
           {
-            name: 'user_id',
-            type: 'varchar',
-            isNullable: true, // Can be null if file is public or not associated with a user
+            name: 'size',
+            type: 'int',
           },
           {
-            name: 'created_at',
+            name: 'uploaded_at',
             type: 'datetime',
             default: 'CURRENT_TIMESTAMP',
+          },
+          {
+            name: 'uploaded_by_id',
+            type: 'varchar',
+            isNullable: true,
           },
         ],
       }),
       true,
 
-    // Add foreign key for file_uploads to users (optional)
     await queryRunner.createForeignKey(
       'file_uploads',
       new TableForeignKey({
-        columnNames: ['user_id'],
+        columnNames: ['uploaded_by_id'],
         referencedColumnNames: ['id'],
         referencedTableName: 'users',
         onDelete: 'SET NULL',
       }),
+
+    await queryRunner.createIndex(
+      'file_uploads',
+      new TableIndex({
+        name: 'IDX_FILE_UPLOAD_USER_ID',
+        columnNames: ['uploaded_by_id'],
+      }),
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // Drop foreign keys first
-    const fileUploadsTable = await queryRunner.getTable('file_uploads');
-    const fileUploadsUserForeignKey = fileUploadsTable?.foreignKeys.find(
-      (fk) => fk.columnNames.indexOf('user_id') !== -1,
-    if (fileUploadsUserForeignKey) {
-      await queryRunner.dropForeignKey('file_uploads', fileUploadsUserForeignKey);
-    }
-
-    const refreshTokensTable = await queryRunner.getTable('refresh_tokens');
-    const refreshTokensUserForeignKey = refreshTokensTable?.foreignKeys.find(
-      (fk) => fk.columnNames.indexOf('user_id') !== -1,
-    if (refreshTokensUserForeignKey) {
-      await queryRunner.dropForeignKey('refresh_tokens', refreshTokensUserForeignKey);
-    }
-
-    const userRolesTable = await queryRunner.getTable('user_roles');
-    const userRolesUserForeignKey = userRolesTable?.foreignKeys.find(
-      (fk) => fk.columnNames.indexOf('user_id') !== -1,
-    const userRolesRoleForeignKey = userRolesTable?.foreignKeys.find(
-      (fk) => fk.columnNames.indexOf('role_id') !== -1,
-    if (userRolesUserForeignKey) {
-      await queryRunner.dropForeignKey('user_roles', userRolesUserForeignKey);
-    }
-    if (userRolesRoleForeignKey) {
-      await queryRunner.dropForeignKey('user_roles', userRolesRoleForeignKey);
-    }
-
-    // Drop tables
+    await queryRunner.dropForeignKey('file_uploads', 'FK_FILE_UPLOAD_USER_ID');
+    await queryRunner.dropIndex('file_uploads', 'IDX_FILE_UPLOAD_USER_ID');
     await queryRunner.dropTable('file_uploads');
+
+    await queryRunner.dropForeignKey('refresh_tokens', 'FK_REFRESH_TOKEN_USER_ID');
+    await queryRunner.dropIndex('refresh_tokens', 'IDX_REFRESH_TOKEN_USER_ID');
     await queryRunner.dropTable('refresh_tokens');
-    await queryRunner.dropTable('user_roles');
-    await queryRunner.dropTable('users');
+
+    await queryRunner.dropForeignKey('users_roles_roles', 'FK_USERS_ROLES_ROLES_ROLE_ID');
+    await queryRunner.dropForeignKey('users_roles_roles', 'FK_USERS_ROLES_ROLES_USER_ID');
+    await queryRunner.dropTable('users_roles_roles');
+
     await queryRunner.dropTable('roles');
+    await queryRunner.dropTable('users');
   }
 }

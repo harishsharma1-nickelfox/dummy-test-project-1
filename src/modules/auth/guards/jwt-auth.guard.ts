@@ -1,4 +1,4 @@
-import { ExecutionContext, Injectable, UnauthorizedException, Logger } from '@nestjs/common'; // Rule 16
+import { Injectable, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '@common/decorators/public.decorator';
@@ -6,15 +6,11 @@ import { Observable } from 'rxjs';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
-  private readonly logger = new Logger(JwtAuthGuard.name); // Rule 20, Rule 29
-
   constructor(private reflector: Reflector) {
     super();
   }
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
+  canActivate(context: ExecutionContext): boolean | Promise<boolean> | Observable<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -22,13 +18,12 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) {
       return true;
     }
-    return super.canActivate(context) as boolean | Promise<boolean>; // Rule 5
+    return super.canActivate(context) as boolean | Promise<boolean>;
   }
 
   handleRequest(err: any, user: any, info: any) {
     if (err || !user) {
-      this.logger.warn(`JWT authentication failed: ${info?.message || err?.message || 'Unknown error'}`);
-      throw err || new UnauthorizedException('Authentication failed'); // Rule 16
+      throw err || new UnauthorizedException();
     }
     return user;
   }

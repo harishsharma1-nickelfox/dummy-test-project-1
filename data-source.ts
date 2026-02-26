@@ -1,21 +1,21 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import { config } from 'dotenv';
 import { User } from '@modules/users/entities/user.entity';
 import { Role } from '@modules/users/entities/role.entity';
 import { RefreshToken } from '@modules/auth/entities/refresh-token.entity';
 import { FileUpload } from '@modules/uploads/entities/file-upload.entity';
-import { InitialSchema1700000000000 } from './src/migrations/1700000000000-InitialSchema';
 
-config(); // Load environment variables
+config();
 
-export const dataSourceOptions: DataSourceOptions = {
-  type: 'better-sqlite3', // Rule 13, Rule 52
-  database: process.env.DATABASE_URL || './data/my_appss.db',
+const configService = new ConfigService();
+
+const dataSourceOptions: DataSourceOptions = {
+  type: 'better-sqlite3',
+  database: configService.get<string>('DATABASE_URL') ?? './data/my_appss.db',
   entities: [User, Role, RefreshToken, FileUpload],
-  migrations: [InitialSchema1700000000000],
-  synchronize: false, // Never use synchronize in production
-  logging: true,
+  migrations: ['dist/migrations/*.js'],
+  synchronize: false,
 };
 
-const dataSource = new DataSource(dataSourceOptions);
-export default dataSource;
+export const AppDataSource = new DataSource(dataSourceOptions);

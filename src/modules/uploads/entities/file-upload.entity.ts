@@ -1,37 +1,30 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { User } from '@modules/users/entities/user.entity';
 
 @Entity('file_uploads')
 export class FileUpload {
   @PrimaryGeneratedColumn('uuid')
-  id: string; // Rule 1
+  id: string;
 
   @Column()
-  filename: string; // Rule 1
+  filename: string;
 
   @Column()
-  mimetype: string; // Rule 1
+  mimetype: string;
 
   @Column()
-  size: number; // Rule 1
+  path: string;
 
   @Column()
-  path: string; // Rule 1
+  size: number;
 
-  @Column({ name: 'user_id', nullable: true })
-  userId: string; // Rule 1
+  @Column({ name: 'uploaded_at', default: () => 'CURRENT_TIMESTAMP' })
+  uploadedAt: Date;
 
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date; // Rule 1
+  @Column({ name: 'uploaded_by_id', nullable: true })
+  uploadedById: string;
 
-  @ManyToOne(() => User, (user: User) => user.id, { onDelete: 'SET NULL', nullable: true }) // Rule 4
-  @JoinColumn({ name: 'user_id' })
-  user: User; // Rule 1
+  @ManyToOne(() => User, (user: User) => user.id, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'uploaded_by_id' })
+  uploadedBy: User;
 }

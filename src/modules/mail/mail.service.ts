@@ -3,7 +3,7 @@ import { MailerService } from '@nestjs-modules/mailer';
 
 @Injectable()
 export class MailService {
-  private readonly logger = new Logger(MailService.name); // Rule 20, Rule 29
+  private readonly logger = new Logger(MailService.name);
 
   constructor(private mailerService: MailerService) {}
 
@@ -12,15 +12,14 @@ export class MailService {
       await this.mailerService.sendMail({
         to,
         subject: 'Welcome to my_appss!',
-        template: 'welcome', // The .hbs file name
+        template: 'welcome',
         context: {
           name,
-          appName: 'my_appss',
         },
       });
-      this.logger.log(`Welcome email sent to ${to}`); // Rule 29
+      this.logger.log(`Welcome email sent to ${to}`);
     } catch (error) {
-      this.logger.error(`Failed to send welcome email to ${to}`, (error as Error).stack); // Rule 3
+      this.logger.error(`Failed to send welcome email to ${to}: ${(error as Error).message}`, (error as Error).stack);
       throw error;
     }
   }
@@ -29,17 +28,16 @@ export class MailService {
     try {
       await this.mailerService.sendMail({
         to,
-        subject: 'Password Reset Request for my_appss',
-        template: 'password-reset', // The .hbs file name
+        subject: 'Password Reset Request',
+        template: 'password-reset',
         context: {
           name,
           resetLink,
-          appName: 'my_appss',
         },
       });
-      this.logger.log(`Password reset email sent to ${to}`); // Rule 29
+      this.logger.log(`Password reset email sent to ${to}`);
     } catch (error) {
-      this.logger.error(`Failed to send password reset email to ${to}`, (error as Error).stack); // Rule 3
+      this.logger.error(`Failed to send password reset email to ${to}: ${(error as Error).message}`, (error as Error).stack);
       throw error;
     }
   }
@@ -51,9 +49,9 @@ export class MailService {
         subject,
         html: `<p>${content}</p>`,
       });
-      this.logger.log(`Notification email sent to ${to} with subject: ${subject}`); // Rule 29
+      this.logger.log(`Notification email sent to ${to} with subject: ${subject}`);
     } catch (error) {
-      this.logger.error(`Failed to send notification email to ${to}`, (error as Error).stack); // Rule 3
+      this.logger.error(`Failed to send notification email to ${to}: ${(error as Error).message}`, (error as Error).stack);
       throw error;
     }
   }

@@ -1,12 +1,4 @@
-import {
-  IsEmail,
-  IsString,
-  MinLength,
-  IsOptional,
-  IsBoolean,
-  IsArray,
-  IsEnum,
-} from 'class-validator'; // Rule 36
+import { IsEmail, IsString, MinLength, IsBoolean, IsOptional, IsArray, ArrayMinSize, ArrayUnique, IsEnum } from 'class-validator';
 import { RoleEnum } from '@common/enums/role.enum';
 
 export class CreateUserDto {
@@ -15,7 +7,7 @@ export class CreateUserDto {
 
   @IsString()
   @MinLength(6)
-  passwordHash: string; // This will be the hashed password
+  password: string;
 
   @IsOptional()
   @IsString()
@@ -31,6 +23,8 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
   @IsEnum(RoleEnum, { each: true })
   roles?: RoleEnum[];
 }

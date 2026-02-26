@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength } from 'class-validator'; // Rule 36
+import { IsEmail, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsEmail()

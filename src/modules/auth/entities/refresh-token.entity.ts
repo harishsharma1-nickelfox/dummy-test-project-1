@@ -1,31 +1,25 @@
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { User } from '@modules/users/entities/user.entity';
 
 @Entity('refresh_tokens')
+@Index(['userId'])
 export class RefreshToken {
   @PrimaryGeneratedColumn('uuid')
-  id: string; // Rule 1
+  id: string;
 
   @Column({ name: 'user_id' })
-  userId: string; // Rule 1
+  userId: string;
 
-  @Column({ unique: true }) // Rule 49: isUnique is for TableColumnOptions, unique is for @Column
-  token: string; // Rule 1
+  @Column({ unique: true })
+  token: string;
 
   @Column({ name: 'expires_at' })
-  expiresAt: Date; // Rule 1
+  expiresAt: Date;
 
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date; // Rule 1
+  @Column({ name: 'created_at', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
 
-  @ManyToOne(() => User, (user: User) => user.id, { onDelete: 'CASCADE' }) // Rule 4
+  @ManyToOne(() => User, (user: User) => user.id, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
-  user: User; // Rule 1
+  user: User;
 }
