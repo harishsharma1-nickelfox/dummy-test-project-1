@@ -1,18 +1,15 @@
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '@modules/users/users.service';
-import { Role } from '@modules/users/entities/role.entity';
-
-export interface JwtPayload {
-  email: string;
-  sub: string;
-  roles: string[];
-}
+import { User } from '@modules/users/entities/user.entity';
+import { Role } from '@modules/users/entities/role.entity'; // Import Role entity
 
 @Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
+export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
+  private readonly logger = new Logger(JwtStrategy.name);
+
   constructor(
     private configService: ConfigService,
     private usersService: UsersService,
@@ -28,18 +25,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(payload: any): Promise<User> {
     const user = await this.usersService.findOne(payload.sub);
-    if (!user) {
-      throw new UnauthorizedException();
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
     }
-    // Ensure roles are correctly typed as Role[]
-    const roles: Role[] = payload.roles.map((roleName: string) => {
-      const role = new Role();
-      role.name = roleName as any; // Cast to any to match RoleEnum type
-      return role;
-    });
 
-    return { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, isActive: user.isActive, roles: roles };
+    // Ensure roles are correctly typed as Role objects
+    const userWithRoles: User = {
+      ...user,
+      roles: user.roles.map((role: Role) => ({ id: role.id, name: role.name, users: [] })), // Map to basic Role objects
+    };
+
+    return userWithRoles;
   }
 }

@@ -2,28 +2,53 @@ import { Injectable, UnauthorizedException, BadRequestException, Logger } from '
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
-import { RegisterDto } from '@modules/auth/dto/register.dto';
-import { LoginDto } from '@modules/auth/dto/login.dto';
-import { User } from '@modules/users/entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
+import { User } from '@modules/users/entities/user.entity';
 import { RefreshToken } from '@modules/auth/entities/refresh-token.entity';
-import { MailService } from '@modules/mail/mail.service';
-import { Role } from '@modules/users/entities/role.entity';
+import { LoginDto } from '@modules/auth/dto/login.dto';
+import { RegisterDto } from '@modules/auth/dto/register.dto';
 import { RoleEnum } from '@common/enums/role.enum';
+import { Role } from '@modules/users/entities/role.entity';
+import { MailService } from '@modules/mail/mail.service';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
-    @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    @InjectRepository(Role) private readonly rolesRepository: Repository<Role>,
-    @InjectRepository(RefreshToken) private readonly refreshTokensRepository: Repository<RefreshToken>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
+    @InjectRepository(Role)
+    private readonly rolesRepository: Repository<Role>,
+    @InjectRepository(RefreshToken)
+    private readonly refreshTokensRepository: Repository<RefreshToken>,
     private jwtService: JwtService,
     private configService: ConfigService,
-    private mailService: MailService,
+    private mailService: MailService, // MailService injected
   ) {}
+
+  async validateUser(email: string, pass: string): Promise<User | null> {
+    const user = await this.usersRepository.findOne({ where: { email }, relations: ['roles'] });
+    if (user && user.isActive && (await bcrypt.compare(pass, user.passwordHash))) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { passwordHash, ...result } = user;
+      return result as User;
+    }
+    return null;
+  }
+
+  async login(user: User) {
+    const payload = { email: user.email, sub: user.id, roles: user.roles.map((role: Role) => role.name) };
+    const accessToken = this.jwtService.sign(payload);
+
+    const refreshToken = await this.generateRefreshToken(user.id);
+
+    return {
+      accessToken,
+      refreshToken,
+    };
+  }
 
   async register(registerDto: RegisterDto): Promise<User> {
     let user: User | null = await this.usersRepository.findOne({ where: { email: registerDto.email } });
@@ -46,19 +71,25 @@ export class AuthService {
       assignedRoles = await this.rolesRepository.find({
         where: { name: In(registerDto.roles) },
       });
+      if (assignedRoles.length !== registerDto.roles.length) {
+        this.logger.warn(`Some roles not found during registration: ${registerDto.roles.filter(r => !assignedRoles.some(er => er.name === r)).join(', ')}`);
+      }
     } else {
-      // Assign default 'VIEWER' role if none specified
+      // Assign default 'VIEWER' role if no roles are provided
       const defaultRole = await this.rolesRepository.findOne({ where: { name: RoleEnum.VIEWER as any } });
       if (defaultRole) {
         assignedRoles = [defaultRole];
+      } else {
+        this.logger.error('Default VIEWER role not found during user registration.');
       }
     }
     newUser.roles = assignedRoles;
 
     const savedUser = await this.usersRepository.save(newUser);
 
+    // Send welcome email
     try {
-      await this.mailService.sendWelcome(savedUser.email, savedUser.firstName ?? 'User');
+      await this.mailService.sendWelcome(savedUser.email, savedUser.firstName || 'User');
     } catch (error) {
       this.logger.error(`Failed to send welcome email to ${savedUser.email}: ${(error as Error).message}`, (error as Error).stack);
     }
@@ -66,41 +97,22 @@ export class AuthService {
     return savedUser;
   }
 
-  async validateUser(email: string, pass: string): Promise<User | null> {
-    const user = await this.usersRepository.findOne({ where: { email } });
-    if (user && (await bcrypt.compare(pass, user.passwordHash))) {
-      return user;
-    }
-    return null;
-  }
-
-  async login(user: User) {
-    const payload = { email: user.email, sub: user.id, roles: user.roles.map((role: Role) => role.name) };
-    const accessToken = this.jwtService.sign(payload);
-
-    const refreshToken = await this.generateRefreshToken(user.id);
-
-    return {
-      accessToken,
-      refreshToken,
-    };
-  }
-
   async generateRefreshToken(userId: string): Promise<string> {
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET');
-    if (!refreshSecret) {
-      throw new Error('JWT_REFRESH_SECRET env var is not set.');
+    const refreshTokenSecret = this.configService.get<string>('jwt.refreshSecret');
+    const refreshTokenExpiration = this.configService.get<string>('jwt.refreshExpiration') ?? '7d';
+
+    if (!refreshTokenSecret) {
+      throw new Error('JWT_REFRESH_SECRET is not configured.');
     }
 
-    const refreshExpiration = this.configService.get<string>('JWT_REFRESH_EXPIRATION') ?? '7d';
-    const expiresInMs = this.parseJwtExpiration(refreshExpiration);
-
-    const token = this.jwtService.sign({ sub: userId }, {
-      secret: refreshSecret,
-      expiresIn: refreshExpiration,
+    const token = this.jwtService.sign({ userId }, {
+      secret: refreshTokenSecret,
+      expiresIn: refreshTokenExpiration,
     });
 
-    const expiresAt = new Date(Date.now() + expiresInMs);
+    const expiry = parseInt(refreshTokenExpiration.replace('d', ''), 10);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + expiry);
 
     const newRefreshToken = this.refreshTokensRepository.create({
       userId,
@@ -112,29 +124,27 @@ export class AuthService {
     return token;
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
-    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET');
-    if (!refreshSecret) {
-      throw new Error('JWT_REFRESH_SECRET env var is not set.');
-    }
-
+  async refreshTokens(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
     try {
-      const { sub } = this.jwtService.verify(refreshToken, { secret: refreshSecret });
-      const storedToken = await this.refreshTokensRepository.findOne({ where: { token: refreshToken, userId: sub } });
+      const refreshTokenSecret = this.configService.get<string>('jwt.refreshSecret');
+      if (!refreshTokenSecret) {
+        throw new Error('JWT_REFRESH_SECRET is not configured.');
+      }
+
+      const decoded = this.jwtService.verify(refreshToken, { secret: refreshTokenSecret });
+      const storedToken = await this.refreshTokensRepository.findOne({ where: { token: refreshToken, userId: decoded.userId } });
 
       if (!storedToken || storedToken.expiresAt < new Date()) {
         throw new UnauthorizedException('Invalid or expired refresh token');
       }
 
-      const user = await this.usersRepository.findOne({ where: { id: sub } });
-      if (!user) {
-        throw new UnauthorizedException('User not found');
+      await this.refreshTokensRepository.remove(storedToken); // Invalidate old refresh token
+
+      const user = await this.usersRepository.findOne({ where: { id: decoded.userId }, relations: ['roles'] });
+      if (!user || !user.isActive) {
+        throw new UnauthorizedException('User not found or inactive');
       }
 
-      // Invalidate old refresh token
-      await this.refreshTokensRepository.remove(storedToken);
-
-      // Generate new access and refresh tokens
       const newAccessToken = this.jwtService.sign({ email: user.email, sub: user.id, roles: user.roles.map((role: Role) => role.name) });
       const newRefreshToken = await this.generateRefreshToken(user.id);
 
@@ -145,20 +155,10 @@ export class AuthService {
     }
   }
 
-  async logout(userId: string, refreshToken: string): Promise<void> {
-    await this.refreshTokensRepository.delete({ userId, token: refreshToken });
-  }
-
-  private parseJwtExpiration(expiration: string): number {
-    const value = parseInt(expiration.slice(0, -1), 10);
-    const unit = expiration.slice(-1);
-
-    switch (unit) {
-      case 's': return value * 1000;
-      case 'm': return value * 60 * 1000;
-      case 'h': return value * 60 * 60 * 1000;
-      case 'd': return value * 24 * 60 * 60 * 1000;
-      default: return value * 1000; // Default to seconds if unit is unknown
+  async logout(refreshToken: string): Promise<void> {
+    const storedToken = await this.refreshTokensRepository.findOne({ where: { token: refreshToken } });
+    if (storedToken) {
+      await this.refreshTokensRepository.remove(storedToken);
     }
   }
 }

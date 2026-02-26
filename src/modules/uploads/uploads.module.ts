@@ -3,15 +3,12 @@ import { UploadsService } from '@modules/uploads/uploads.service';
 import { UploadsController } from '@modules/uploads/uploads.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileUpload } from '@modules/uploads/entities/file-upload.entity';
-import { UsersModule } from '@modules/users/users.module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([FileUpload]),
-    UsersModule, // To potentially link uploads to users
-  ],
+  imports: [TypeOrmModule.forFeature([FileUpload]), ConfigModule],
   controllers: [UploadsController],
   providers: [UploadsService],
-  exports: [UploadsService],
+  exports: [UploadsService, TypeOrmModule],
 })
 export class UploadsModule {}

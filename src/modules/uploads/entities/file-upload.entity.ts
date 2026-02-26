@@ -16,15 +16,15 @@ export class FileUpload {
   path: string;
 
   @Column()
-  size: number;
+  size: number; // Size in bytes
 
-  @Column({ name: 'uploaded_at', default: () => 'CURRENT_TIMESTAMP' })
-  uploadedAt: Date;
+  @Column({ name: 'uploaded_by_user_id', nullable: true })
+  uploadedByUserId: string;
 
-  @Column({ name: 'uploaded_by_id', nullable: true })
-  uploadedById: string;
+  @Column({ name: 'created_at', type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt: Date;
 
-  @ManyToOne(() => User, (user: User) => user.id, { onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'uploaded_by_id' })
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'uploaded_by_user_id' })
   uploadedBy: User;
 }

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthService } from '@modules/auth/auth.service';
 import { AuthController } from '@modules/auth/auth.controller';
 import { UsersModule } from '@modules/users/users.module';
@@ -9,11 +9,11 @@ import { LocalStrategy } from '@modules/auth/strategies/local.strategy';
 import { JwtStrategy } from '@modules/auth/strategies/jwt.strategy';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RefreshToken } from '@modules/auth/entities/refresh-token.entity';
-import { MailModule } from '@modules/mail/mail.module';
+import { MailModule } from '@modules/mail/mail.module'; // Import MailModule
 
 @Module({
   imports: [
-    UsersModule,
+    forwardRef(() => UsersModule), // Use forwardRef to resolve circular dependency with UsersModule
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -24,7 +24,7 @@ import { MailModule } from '@modules/mail/mail.module';
       }),
     }),
     TypeOrmModule.forFeature([RefreshToken]),
-    MailModule, // MailModule is imported because AuthService injects MailService
+    MailModule, // CRITICAL: MailModule listed in imports array
   ],
   controllers: [AuthController],
   providers: [AuthService, LocalStrategy, JwtStrategy],

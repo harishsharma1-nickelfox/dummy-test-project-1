@@ -28,7 +28,7 @@ export class MailService {
     try {
       await this.mailerService.sendMail({
         to,
-        subject: 'Password Reset Request',
+        subject: 'Password Reset Request for my_appss',
         template: 'password-reset',
         context: {
           name,
@@ -47,7 +47,7 @@ export class MailService {
       await this.mailerService.sendMail({
         to,
         subject,
-        html: `<p>${content}</p>`,
+        html: content,
       });
       this.logger.log(`Notification email sent to ${to} with subject: ${subject}`);
     } catch (error) {

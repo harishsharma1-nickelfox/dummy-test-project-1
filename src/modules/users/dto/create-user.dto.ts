@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, IsBoolean, IsOptional, IsArray, ArrayMinSize, ArrayUnique, IsEnum } from 'class-validator';
+import { IsEmail, IsString, IsOptional, IsBoolean, IsArray, IsEnum, MinLength } from 'class-validator';
 import { RoleEnum } from '@common/enums/role.enum';
 
 export class CreateUserDto {
@@ -7,7 +7,7 @@ export class CreateUserDto {
 
   @IsString()
   @MinLength(6)
-  password: string;
+  password?: string; // Password is required for registration, but not always for admin creation
 
   @IsOptional()
   @IsString()
@@ -23,8 +23,6 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
-  @ArrayUnique()
   @IsEnum(RoleEnum, { each: true })
   roles?: RoleEnum[];
 }

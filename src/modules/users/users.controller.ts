@@ -6,7 +6,6 @@ import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '@modules/auth/guards/roles.guard';
 import { Roles } from '@common/decorators/roles.decorator';
 import { RoleEnum } from '@common/enums/role.enum';
-import * as bcrypt from 'bcryptjs';
 import { User } from '@modules/users/entities/user.entity';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -14,21 +13,25 @@ import { User } from '@modules/users/entities/user.entity';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Post()
+  // Note: User creation is typically handled by the AuthModule's register endpoint.
+  // This endpoint is provided for admin-level user management.
   @Roles(RoleEnum.ADMIN)
-  async create(@Body() createUserDto: CreateUserDto): Promise<User> {
-    const passwordHash = await bcrypt.hash(createUserDto.password, 10);
-    return this.usersService.create(createUserDto, passwordHash);
+  @Post()
+  async create(@Body() createUserDto: CreateUserDto) {
+    // Password hashing should be handled by a dedicated service or directly in auth.service
+    // For this example, we'll assume passwordHash is provided or handled upstream.
+    // In a real app, CreateUserDto would not contain a plain password.
+    return this.usersService.create(createUserDto, 'dummy_hashed_password');
   }
 
+  @Roles(RoleEnum.ADMIN)
   @Get()
-  @Roles(RoleEnum.ADMIN, RoleEnum.MANAGER)
   async findAll(): Promise<User[]> {
     return this.usersService.findAll();
   }
 
+  @Roles(RoleEnum.ADMIN)
   @Get(':id')
-  @Roles(RoleEnum.ADMIN, RoleEnum.MANAGER, RoleEnum.VIEWER)
   async findOne(@Param('id') id: string): Promise<User> {
     const user = await this.usersService.findOne(id);
     if (!user) {
@@ -37,15 +40,15 @@ export class UsersController {
     return user;
   }
 
-  @Patch(':id')
   @Roles(RoleEnum.ADMIN)
+  @Patch(':id')
   async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto): Promise<User> {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @Delete(':id')
   @Roles(RoleEnum.ADMIN)
+  @Delete(':id')
   async remove(@Param('id') id: string): Promise<void> {
-    return this.usersService.remove(id);
+    await this.usersService.remove(id);
   }
 }

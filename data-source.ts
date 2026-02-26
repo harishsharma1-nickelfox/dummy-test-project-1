@@ -1,21 +1,19 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
-import { config } from 'dotenv';
-import { User } from '@modules/users/entities/user.entity';
-import { Role } from '@modules/users/entities/role.entity';
-import { RefreshToken } from '@modules/auth/entities/refresh-token.entity';
-import { FileUpload } from '@modules/uploads/entities/file-upload.entity';
+import * as path from 'path';
+import * as dotenv from 'dotenv';
 
-config();
-
-const configService = new ConfigService();
+dotenv.config();
 
 const dataSourceOptions: DataSourceOptions = {
   type: 'better-sqlite3',
-  database: configService.get<string>('DATABASE_URL') ?? './data/my_appss.db',
-  entities: [User, Role, RefreshToken, FileUpload],
-  migrations: ['dist/migrations/*.js'],
-  synchronize: false,
+  database: process.env.DATABASE_URL || './data/my_appss.db',
+  synchronize: false, // Never use synchronize in production
+  logging: true,
+  entities: [path.join(__dirname, '**', '*.entity.{ts,js}')],
+  migrations: [path.join(__dirname, 'migrations', '*.{ts,js}')],
+  migrationsRun: false, // Run migrations manually
 };
 
-export const AppDataSource = new DataSource(dataSourceOptions);
+const dataSource = new DataSource(dataSourceOptions);
+
+export default dataSource;

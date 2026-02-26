@@ -23,7 +23,7 @@ export class User {
 
   @ManyToMany(() => Role, (role: Role) => role.users, { eager: true })
   @JoinTable({
-    name: 'users_roles_roles',
+    name: 'user_roles',
     joinColumn: { name: 'user_id', referencedColumnName: 'id' },
     inverseJoinColumn: { name: 'role_id', referencedColumnName: 'id' },
   })

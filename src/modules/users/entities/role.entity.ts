@@ -7,7 +7,7 @@ export class Role {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', unique: true }) // SQLite does not have enum type, use varchar
+  @Column({ type: 'varchar', unique: true })
   name: RoleEnum;
 
   @ManyToMany(() => User, (user: User) => user.roles)

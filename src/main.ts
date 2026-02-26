@@ -1,31 +1,27 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '@app/app.module';
-import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import * as cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { WINSTON_MODULE_NEST_PROVIDER, WINSTON_MODULE_PROVIDER } from 'nest-winston';
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter';
 import { ResponseTransformInterceptor } from '@common/interceptors/response-transform.interceptor';
 import { LoggingInterceptor } from '@common/interceptors/logging.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    bufferLogs: true,
-  });
-
+  const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT') ?? 3000;
+  const port = configService.get<number>('PORT') || 3000;
 
-  // Use Winston as the application logger
-  app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
+  // Use NestJS built-in Logger
   const appLogger = new Logger('Bootstrap');
+  app.useLogger(appLogger);
 
   app.setGlobalPrefix('api/v1');
 
   app.use(helmet());
   app.enableCors({
-    origin: true, // Allow all origins for simplicity, configure for production
+    origin: true, // Allow all origins for simplicity, configure specific origins in production
     credentials: true,
   });
   app.use(cookieParser());
@@ -39,13 +35,11 @@ async function bootstrap() {
     },
   }));
 
-  app.useGlobalFilters(new HttpExceptionFilter(app.get(WINSTON_MODULE_PROVIDER)));
-  app.useGlobalInterceptors(
-    new ResponseTransformInterceptor(),
-    new LoggingInterceptor(app.get(WINSTON_MODULE_PROVIDER)),
+  app.useGlobalFilters(new HttpExceptionFilter(appLogger));
+  app.useGlobalInterceptors(new ResponseTransformInterceptor());
+  app.useGlobalInterceptors(new LoggingInterceptor(appLogger)); // Pass the logger instance
 
-  await app.listen(port, () => {
-    appLogger.log(`Application is running on: http://localhost:${port}/api/v1`);
-  });
+  await app.listen(port);
+  appLogger.log(`Application is running on: ${await app.getUrl()}`);
 }
 bootstrap();

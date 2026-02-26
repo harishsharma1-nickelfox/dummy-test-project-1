@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { MailService } from '@modules/mail/mail.service';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
+import { MailService } from '@modules/mail/mail.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { join } from 'path';
+import * as path from 'path';
 
 @Module({
   imports: [
@@ -12,19 +12,19 @@ import { join } from 'path';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         transport: {
-          host: configService.get<string>('MAIL_HOST'),
-          port: configService.get<number>('MAIL_PORT'),
-          secure: configService.get<boolean>('MAIL_SECURE'),
+          host: configService.get<string>('mail.host'),
+          port: configService.get<number>('mail.port'),
+          secure: configService.get<number>('mail.port') === 465, // Use `true` for 465, `false` for other ports
           auth: {
-            user: configService.get<string>('MAIL_USER'),
-            pass: configService.get<string>('MAIL_PASSWORD'),
+            user: configService.get<string>('mail.user'),
+            pass: configService.get<string>('mail.pass'),
           },
         },
         defaults: {
-          from: `"${configService.get<string>('APP_NAME') ?? 'my_appss'}" <${configService.get<string>('MAIL_FROM')}>`,
+          from: `"${configService.get<string>('APP_NAME') || 'my_appss'}" <${configService.get<string>('mail.from')}>`,
         },
         template: {
-          dir: join(__dirname, '../../templates/mail'),
+          dir: path.join(__dirname, '..', '..', 'templates', 'mail'),
           adapter: new HandlebarsAdapter(),
           options: {
             strict: true,
@@ -34,6 +34,6 @@ import { join } from 'path';
     }),
   ],
   providers: [MailService],
-  exports: [MailService], // MailService is exported for injection into other modules (e.g., AuthModule)
+  exports: [MailService], // CRITICAL: MailService exported
 })
 export class MailModule {}

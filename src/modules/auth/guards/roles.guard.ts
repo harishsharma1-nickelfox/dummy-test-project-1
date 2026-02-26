@@ -3,35 +3,29 @@ import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '@common/decorators/roles.decorator';
 import { RoleEnum } from '@common/enums/role.enum';
 import { User } from '@modules/users/entities/user.entity';
-import { Role } from '@modules/users/entities/role.entity';
-import { IS_PUBLIC_KEY } from '@common/decorators/public.decorator';
+import { Role } from '@modules/users/entities/role.entity'; // Import Role entity
 
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (isPublic) {
-      return true;
-    }
-
     const requiredRoles = this.reflector.getAllAndOverride<RoleEnum[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
+
     if (!requiredRoles) {
-      return true;
+      return true; // No roles specified, access granted
     }
 
     const { user } = context.switchToHttp().getRequest<{ user: User }>();
+
     if (!user || !user.roles) {
-      return false;
+      return false; // User or user roles not found
     }
 
-    return requiredRoles.some((role: RoleEnum) => user.roles.map((r: Role) => r.name).includes(role));
+    return requiredRoles.some((role: RoleEnum) =>
+      user.roles.some((userRole: Role) => userRole.name === role),
   }
 }

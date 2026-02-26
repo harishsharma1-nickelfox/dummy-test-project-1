@@ -1,81 +1,73 @@
 # my_appss
 
-## Description
+This is a production-ready NestJS application with RBAC, Mail, and File Upload services.
 
-A production-ready NestJS application with RBAC, Mail, and File Upload services.
+## Setup
 
-## Installation
+1.  **Clone the repository:**
+    ```bash
+    git clone <repository-url> my_appss
+    cd my_appss
+    ```
 
-```bash
-$ npm install
-```
+2.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
 
-## Running the app
+3.  **Create `.env` file:**
+    Copy `.env.example` to `.env` and fill in your environment variables.
+    ```bash
+    cp .env.example .env
+    ```
 
-```bash
-# development
-$ npm run start:dev
+4.  **Run migrations:**
+    This will create the necessary database schema and seed initial roles.
+    ```bash
+    npm run migration:run
+    ```
 
-# production mode
-$ npm run start:prod
-```
+5.  **Start the application:**
+    *   **Development mode (with watch):**
+        ```bash
+        npm run start:dev
+        ```
+    *   **Production mode:**
+        ```bash
+        npm run build
+        npm run start:prod
+        ```
 
-## Database Migrations
+The application will be running on `http://localhost:3000`.
 
-To run pending migrations:
-```bash
-$ npm run migration:run
-```
+## Available Endpoints
 
-To generate a new migration (after making changes to entities):
-```bash
-$ npm run migration:generate
-```
+*   **Health Check:** `GET /health`
+*   **Authentication:**
+    *   `POST /auth/register`
+    *   `POST /auth/login`
+    *   `POST /auth/refresh`
+    *   `POST /auth/logout`
+    *   `GET /auth/profile` (requires JWT)
+*   **Users:**
+    *   `GET /users` (requires JWT, ADMIN role)
+    *   `GET /users/:id` (requires JWT, ADMIN role)
+    *   `PATCH /users/:id` (requires JWT, ADMIN role)
+    *   `DELETE /users/:id` (requires JWT, ADMIN role)
+*   **Uploads:**
+    *   `POST /uploads` (requires JWT)
 
-## API Endpoints
+## Migrations
 
-The application will be available at `http://localhost:3000/api/v1`.
-
-### Health Check
-- `GET /api/v1/health`
-
-### Authentication
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/refresh`
-- `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/profile` (Requires JWT)
-
-### Users
-- `GET /api/v1/users` (Requires JWT, ADMIN role)
-- `GET /api/v1/users/:id` (Requires JWT, ADMIN role)
-- `PATCH /api/v1/users/:id` (Requires JWT, ADMIN role)
-- `DELETE /api/v1/users/:id` (Requires JWT, ADMIN role)
-
-### File Uploads
-- `POST /api/v1/uploads` (Requires JWT)
-
-## Environment Variables
-
-Create a `.env` file based on `.env.example` and fill in the values.
-
-```
-PORT=3000
-
-DATABASE_URL=./data/my_appss.db
-
-JWT_SECRET=changeme_use_a_long_random_string_in_production
-JWT_EXPIRATION=15m
-JWT_REFRESH_SECRET=changeme_refresh_secret
-JWT_REFRESH_EXPIRATION=7d
-
-MAIL_HOST=smtp.example.com
-MAIL_PORT=587
-MAIL_USER=user@example.com
-MAIL_PASSWORD=password
-MAIL_FROM=no-reply@example.com
-
-UPLOAD_DEST=./uploads
-MAX_FILE_SIZE_MB=5
-ALLOWED_FILE_TYPES=jpeg,png,gif,pdf
-```
+*   **Generate a new migration:**
+    ```bash
+    npm run migration:generate <MigrationName>
+    ```
+*   **Run pending migrations:**
+    ```bash
+    npm run migration:run
+    ```
+*   **Revert the last migration:**
+    ```bash
+    npm run migration:revert
+    ```
